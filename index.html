@@ -1,11 +1,14 @@
 <!doctype html>
 <!--
   Plenum Labs "coming soon" page, served at https://plenumlabs.ai/ by GitHub
-  Pages. Fully self-contained: inline CSS and one inline SVG, no external
-  assets and no script, so the page makes no request beyond itself. The same
-  page also runs behind a `default-src 'none'` content security policy on
-  another host, which is why every animation here is CSS; keep it that way so
-  the two copies stay interchangeable.
+  Pages. The page draws itself from this one file: inline CSS and one inline
+  SVG, no script that runs and no stylesheet, font or image fetched. The only
+  other files a browser asks for are the icons linked in the head. The same
+  page body also runs behind a `default-src 'none'` content security policy
+  on another host, which is why every animation here is CSS; keep it that way
+  so the body can still be copied between the two. The head differs on
+  purpose: the tags for search engines, link previews and AI crawlers exist
+  only here, because the other copy asks not to be indexed.
 -->
 <html lang="en">
 <head>
@@ -18,7 +21,64 @@
     <meta name="generator" content="hand-written static page">
     <meta name="theme-color" content="#dafed0">
     <meta name="description" content="Test your designs, pages, products and content with synthetic participants, and get traceable findings before the roadmap moves on. Coming soon.">
-    <title>Plenum Labs — coming soon</title>
+    <!-- The title names the category, because a search result shows the
+         title and "coming soon" alone says nothing about what this is. -->
+    <title>Plenum Labs — Synthetic user research for product teams</title>
+
+    <!-- Icons: the handwritten "p" of the logotype. The .ico is for search
+         results and old browsers, the SVG for everything current. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <!-- Link previews (Slack, LinkedIn, iMessage, X). Absolute addresses,
+         because the services that read these do not resolve relative ones. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Plenum Labs">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:url" content="https://plenumlabs.ai/">
+    <meta property="og:title" content="Get evidence before the roadmap moves on.">
+    <meta property="og:description" content="Synthetic user research for faster, better-grounded product decisions. Coming soon.">
+    <meta property="og:image" content="https://plenumlabs.ai/og.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The Plenum logotype above the line: Get evidence before the roadmap moves on.">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <!-- Who this site belongs to, for search engines and AI crawlers. A data
+         block: it is read, never run. It states only what the page states;
+         no price, rating or feature list is given because none exists yet. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://plenumlabs.ai/#organization",
+          "name": "Plenum Labs",
+          "alternateName": "Plenum",
+          "url": "https://plenumlabs.ai/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://plenumlabs.ai/logo.png",
+            "width": 1200,
+            "height": 600
+          },
+          "description": "Plenum is a synthetic user-research platform for product teams. Teams test their designs, pages, products and content with synthetic participants and see what their audience may understand, doubt, or miss. Synthetic participants are AI-generated, not real customers; their reactions are directional evidence."
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://plenumlabs.ai/#website",
+          "url": "https://plenumlabs.ai/",
+          "name": "Plenum Labs",
+          "alternateName": "Plenum",
+          "inLanguage": "en",
+          "publisher": { "@id": "https://plenumlabs.ai/#organization" }
+        }
+      ]
+    }
+    </script>
     <style>
         /* Two colours only: mint paper and green-black ink, the colours of
            the logotype artwork this page was designed around. The page

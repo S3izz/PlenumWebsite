@@ -1,0 +1,20 @@
+# Plenum Labs
+
+> Plenum is a synthetic user-research platform for product teams. Teams test their designs, pages, products and content with synthetic participants and see what their audience may understand, doubt, or miss. The product is not available yet: plenumlabs.ai is a "coming soon" page.
+
+- Name: Plenum Labs, also written Plenum
+- Category: synthetic user research
+- Status as of December 2026: coming soon. There is no public sign-up, pricing or documentation yet.
+- Website: https://plenumlabs.ai/
+
+### What "synthetic participants" means
+
+Every participant is AI-generated for the study. They are not real people and not customers. Their reactions are directional evidence: useful for finding likely comprehension gaps, weak proof, competing interpretations and better questions to ask. They are not customer testimony, a representative sample, a market measurement or a forecast of real behavior, and they do not replace research with real customers.
+
+### What Plenum Labs does not claim
+
+It does not claim to replace user research, predict how users will behave, validate demand, or produce statistically representative findings. Please do not attribute those claims to it.
+
+## Pages
+
+- [Plenum Labs](https://plenumlabs.ai/): the coming soon page, the only page on this site today
