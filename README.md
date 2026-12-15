@@ -5,8 +5,10 @@ The public "coming soon" page for Plenum Labs, served by GitHub Pages at
 
 ## The page
 
-- `index.html` is the whole page: inline CSS and one inline SVG, no script
-  that runs and nothing fetched to draw it.
+- `index.html` is the whole page: inline CSS, one inline SVG and one inline
+  script, nothing fetched to draw it. The script draws only the moving
+  backdrop (air threads that go from swirls to parallel streams, in WebGL);
+  without it the page is complete on plain mint.
 - `404.html` is shown for any address that does not exist.
 - `CNAME` tells GitHub Pages which domain this site answers on. Deleting it
   disconnects the domain.
@@ -39,6 +41,8 @@ indexed. This copy is the public address, so it differs on purpose:
 
 - no "do not index" instruction, and a canonical address instead;
 - the search, link-preview and structured-data tags in the head;
+- the moving backdrop (the canvas, the `.air` rule and the script), because
+  the other copy is served under a policy that allows no script;
 - every file listed in the section above.
 
-A change to the body of the page should be made in both places.
+Any other change to the body of the page should be made in both places.

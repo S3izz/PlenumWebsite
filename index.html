@@ -2,13 +2,14 @@
 <!--
   Plenum Labs "coming soon" page, served at https://plenumlabs.ai/ by GitHub
   Pages. The page draws itself from this one file: inline CSS and one inline
-  SVG, no script that runs and no stylesheet, font or image fetched. The only
-  other files a browser asks for are the icons linked in the head. The same
-  page body also runs behind a `default-src 'none'` content security policy
-  on another host, which is why every animation here is CSS; keep it that way
-  so the body can still be copied between the two. The head differs on
-  purpose: the tags for search engines, link previews and AI crawlers exist
-  only here, because the other copy asks not to be indexed.
+  SVG, one inline script, and no stylesheet, font, library or image fetched.
+  The only other files a browser asks for are the icons linked in the head.
+  The same page also runs behind a `default-src 'none'` content security
+  policy on another host, where no script may run. So the script here does
+  one thing only, the moving backdrop; every other animation is CSS, and the
+  page is complete without the script. Two parts exist only in this copy:
+  the backdrop (the canvas, the .air rule and the script), and the tags in
+  the head for search engines, link previews and AI crawlers.
 -->
 <html lang="en">
 <head>
@@ -121,6 +122,32 @@
             from { transform: translate(-7%, -3%) scale(1); }
             to   { transform: translate(7%, 4%) scale(1.18); }
         }
+        /* --- Backdrop: air settling into order -------------------------- */
+        /* A ball of air threads, drawn by the script at the end of the
+           page: swirls on the left become parallel streams on the right.
+           Without WebGL or scripts the canvas stays empty and the page is
+           the plain mint one. lvh, so a phone's sliding address bar does
+           not resize the drawing. */
+        .air {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            width: 100%;
+            height: 100vh;
+            height: 100lvh;
+            pointer-events: none;
+            /* Thinned out behind the words and behind the footer, so the
+               small grey text keeps a contrast of 4.5 to 1 over the lines. */
+            --words: radial-gradient(ellipse 30rem 21rem at 50% 52%, rgba(0, 0, 0, .2) 55%, #000 125%);
+            --foot: radial-gradient(ellipse 11rem 5rem at 50% 100%, rgba(0, 0, 0, .2) 60%, #000 125%);
+            -webkit-mask-image: var(--words), var(--foot);
+            -webkit-mask-composite: source-in;
+            mask-image: var(--words), var(--foot);
+            mask-composite: intersect;
+            animation: fade 2.6s ease .5s both;
+        }
+
         ::selection { background: var(--ink); color: var(--paper); }
 
         main {
@@ -286,6 +313,8 @@
     </style>
 </head>
 <body>
+    <!-- The backdrop. Decoration only, so assistive technology skips it. -->
+    <canvas class="air" aria-hidden="true"></canvas>
     <main>
         <p class="status">Coming soon</p>
         <!-- The brand logotype, inlined so the page fetches nothing (and so
@@ -358,5 +387,203 @@
     </main>
     <!-- No year: with no script on the page nothing would keep it current. -->
     <footer>&copy; Plenum Labs</footer>
+    <script>
+    /* The backdrop: 308 threads inside a ball, bent by a few rotations on
+       the left and left straight on the right. All the motion is computed
+       in the vertex shader from one clock value, so a frame costs the
+       processor one draw call. It loops every 12 seconds. */
+    (() => {
+        const canvas = document.querySelector('.air');
+        const still = matchMedia('(prefers-reduced-motion: reduce)');
+        const STEPS = 480, LOOP = 12;
+        // The moment shown when the visitor asked for reduced motion.
+        const STILL_AT = 5;
+
+        // One vertex: resting place (x, y, z), place along the thread (0-1),
+        // then the thread's own phase, speed and weight.
+        function threads() {
+            // Seeded, so every visitor gets the same ball.
+            let seed = 12349;
+            const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+            const data = [], index = [];
+            for (let row = 0; row < 77; row++) {
+                const y = (row - 38) / 38.6, cap = Math.sqrt(1 - y * y);
+                for (let layer = 0; layer < 4; layer++) {
+                    const z = cap * ([.15, .62, -.43, -.86][layer] + (random() - .5) * .24);
+                    const half = Math.sqrt(1 - y * y - z * z);
+                    const phase = random(), rate = 1 + Math.floor(random() * 2);
+                    const weight = (.65 + .65 * random()) * [1, .82, .59, .32][layer];
+                    for (let i = 0; i <= STEPS; i++) {
+                        const s = i / STEPS, turn = Math.PI * (s - .5);
+                        // The first layer runs over the surface of the ball,
+                        // the others straight through it.
+                        const at = layer === 0
+                            ? [cap * Math.sin(turn), y, cap * Math.cos(turn)]
+                            : [(s * 2 - 1) * half, y, z];
+                        if (i < STEPS) index.push(data.length / 7, data.length / 7 + 1);
+                        data.push(...at, s, phase, rate, weight);
+                    }
+                }
+            }
+            return { data: new Float32Array(data), index: new Uint32Array(index) };
+        }
+
+        const VERTEX = `
+            precision highp float;
+            attribute vec4 place;   // x, y, z, position along the thread
+            attribute vec3 thread;  // phase, rate, weight
+            uniform float time;
+            uniform vec2 scale;
+            varying float along, head, ink, calm, hum;
+            const float TAU = 6.2831853;
+            vec3 spin(vec3 p, vec3 axis, float angle) {
+                return mix(axis * dot(axis, p), p, cos(angle)) + sin(angle) * cross(axis, p);
+            }
+            void main() {
+                float a = TAU * time / 12.;
+                vec3 p = place.xyz;
+                float w = 1. - smoothstep(-.51, .36, p.x);
+                // Neighbouring threads bend together; rotations keep the radius.
+                float b = .52 * w * (.62 * sin(4. * p.x + 3.1 * p.z + 1.4 * p.y + .68 * sin(a))
+                    + .28 * cos(7. * p.y - 3. * p.z - 2. * a + 4. * p.x)
+                    + .12 * sin(12. * p.x + 7. * p.y + 2. * p.z + a));
+                vec3 q = vec3(p.x, cos(b) * p.y - sin(b) * p.z, sin(b) * p.y + cos(b) * p.z);
+                b = .52 * w * (.42 * sin(4.5 * q.x - 3.1 * q.y + 2.6 * q.z + .8 * cos(a))
+                    + .2 * sin(8.7 * q.x + 5.7 * q.y + 2. * q.z - a)
+                    + .08 * cos(15. * q.x - 7. * q.y + 3. * q.z + 2. * a));
+                q = vec3(cos(b) * q.x + sin(b) * q.z, q.y, cos(b) * q.z - sin(b) * q.x);
+                // Two eddies on the swirling side, turning opposite ways.
+                vec3 c = vec3(-.42, .33 + .11 * sin(a), 0.);
+                c.z = sqrt(1. - dot(c.xy, c.xy));
+                q = spin(q, c, w * (2.65 + .37 * cos(a)) * exp(-9. * (1. - dot(c, q))));
+                c = vec3(-.58, -.36 + .06 * sin(a), 0.);
+                c.z = sqrt(1. - dot(c.xy, c.xy));
+                q = spin(q, c, -w * (2.65 + .37 * cos(a + 1.)) * exp(-10. * (1. - dot(c, q))));
+
+                along = place.w;
+                head = fract(time * thread.y / 6. + thread.x);
+                hum = TAU * thread.x + a;
+                calm = smoothstep(-.52, .86, q.x + .09 * q.y);
+                ink = thread.z * (.28 + .72 * smoothstep(-.84, .85, q.z));
+
+                // A slow sway of the whole ball, then a slight fixed tilt.
+                float yaw = -.085 + .064 * sin(a), pitch = .045 * sin(a), roll = .12;
+                vec3 r = vec3(cos(yaw) * q.x + sin(yaw) * q.z, q.y, cos(yaw) * q.z - sin(yaw) * q.x);
+                r.y = cos(pitch) * r.y - sin(pitch) * r.z;
+                gl_Position = vec4(scale * vec2(cos(roll) * r.x - sin(roll) * r.y,
+                                                sin(roll) * r.x + cos(roll) * r.y), 0., 1.);
+            }`;
+
+        const FRAGMENT = `
+            precision highp float;
+            uniform float strength;
+            varying float along, head, ink, calm, hum;
+            void main() {
+                // Distance to the dark head that travels down the thread,
+                // with a long tail behind it and a short edge in front.
+                float v = along - head;
+                v -= floor(v + .5);
+                float streak = v < 0. ? exp(v * 23.) : exp(-v * 460.);
+                float ends = smoothstep(0., .04, min(along, 1. - along));
+                float a = strength * ink * ends * (.41 + .09 * sin(8. * along + hum) + 1.5 * streak);
+                a = min(a, .8);
+                // One colour family: the page's ink where the air swirls,
+                // a mid green of the same hue where it runs calm.
+                vec3 tone = mix(vec3(.051, .082, .043), vec3(.16, .36, .13), calm);
+                gl_FragColor = vec4(tone * a, a);
+            }`;
+
+        let gl, uniforms, count, frame = 0, clock = STILL_AT, last = 0;
+
+        function setup() {
+            gl = canvas.getContext('webgl', { antialias: true, powerPreference: 'low-power' });
+            // The threads have more points than 16-bit indices can address.
+            if (!gl || !gl.getExtension('OES_element_index_uint')) return false;
+            const program = gl.createProgram();
+            for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+                const shader = gl.createShader(type);
+                gl.shaderSource(shader, source);
+                gl.compileShader(shader);
+                gl.attachShader(program, shader);
+            }
+            gl.linkProgram(program);
+            if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+            gl.useProgram(program);
+            const { data, index } = threads();
+            count = index.length;
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+            for (const [name, size, offset] of [['place', 4, 0], ['thread', 3, 16]]) {
+                const at = gl.getAttribLocation(program, name);
+                gl.enableVertexAttribArray(at);
+                gl.vertexAttribPointer(at, size, gl.FLOAT, false, 28, offset);
+            }
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            uniforms = {};
+            for (const name of ['time', 'scale', 'strength']) uniforms[name] = gl.getUniformLocation(program, name);
+            return true;
+        }
+
+        function resize() {
+            const ratio = Math.min(2, devicePixelRatio || 1);
+            const width = canvas.clientWidth, height = canvas.clientHeight;
+            canvas.width = Math.round(width * ratio);
+            canvas.height = Math.round(height * ratio);
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            // Large enough to frame the words rather than sit behind them.
+            const radius = width < height ? width * .8 : Math.min(width * .46, height * .68);
+            gl.uniform2f(uniforms.scale, 2 * radius / width, 2 * radius / height);
+            // Lines are one device pixel wide, so a dense screen needs more ink.
+            gl.uniform1f(uniforms.strength, .46 * (.6 + .4 * ratio));
+            draw();
+        }
+
+        function draw() {
+            gl.uniform1f(uniforms.time, clock);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.drawElements(gl.LINES, count, gl.UNSIGNED_INT, 0);
+        }
+
+        function tick(now) {
+            // Capped, so a tab that slept does not jump when it wakes.
+            clock = (clock + Math.min(.1, (now - last) / 1000)) % LOOP;
+            last = now;
+            draw();
+            frame = requestAnimationFrame(tick);
+        }
+
+        function play() {
+            cancelAnimationFrame(frame);
+            if (still.matches) {
+                clock = STILL_AT;
+                draw();
+            } else {
+                last = performance.now();
+                frame = requestAnimationFrame(tick);
+            }
+        }
+
+        function start() {
+            if (!setup()) return false;
+            resize();
+            play();
+            return true;
+        }
+
+        // A device may take the graphics context away, for example on sleep.
+        canvas.addEventListener('webglcontextlost', event => {
+            event.preventDefault();
+            cancelAnimationFrame(frame);
+        });
+        canvas.addEventListener('webglcontextrestored', start);
+        if (start()) {
+            addEventListener('resize', () => { if (!gl.isContextLost()) resize(); });
+            still.addEventListener('change', play);
+        }
+    })();
+    </script>
 </body>
 </html>
